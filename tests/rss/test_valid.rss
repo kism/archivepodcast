@@ -14,8 +14,8 @@
         <description>For pytest only</description>
         <copyright>Public Domain</copyright>
         <language>en</language>
-        <pubDate>Mon, 16 Sep 2024 18:44:16 +0000</pubDate>
-        <lastBuildDate>Wed, 16 Oct 2024 14:15:48 +0000</lastBuildDate>
+        <pubDate>Mon, 01 Jan 2020 00:00:01 +0000</pubDate>
+        <lastBuildDate>Wed, 01 Jan 2020 00:00:01 +0000</lastBuildDate>
         <image>
             <link>https://pytest.internal/</link>
             <title>PyTest Test Podcast</title>
@@ -33,7 +33,7 @@
             <guid isPermaLink="false">00000000-1111-2222-3333-444444444444</guid>
             <title>Test Episode</title>
             <description>Test Podcast</description>
-            <pubDate>Mon, 16 Sep 2024 18:44:16 +0000</pubDate>
+            <pubDate>Mon, 01 Jan 2020 00:00:01 +0000</pubDate>
             <author>ArchivePodcast Contributors</author>
             <link>https://example.org</link>
             <enclosure length="1000" type="audio/mpeg" url="https://pytest.internal/audio/test.mp3" />
