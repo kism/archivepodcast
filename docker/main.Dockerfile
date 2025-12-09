@@ -35,9 +35,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # --- Final runtime stage ---
 FROM python:3.14-slim-bookworm
 
-# Copy FFmpeg from builder
-COPY --from=ffmpeg-builder /usr/local/bin/ffmpeg /usr/local/bin/ffmpeg
-COPY --from=ffmpeg-builder /usr/local/bin/ffprobe /usr/local/bin/ffprobe
+WORKDIR /app
 
 # Install runtime dependencies only
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -47,7 +45,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxslt1.1 \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+# Copy FFmpeg from builder
+COPY --from=ffmpeg-builder /usr/local/bin/ffmpeg /usr/local/bin/ffmpeg
 
 # Copy Python virtual environment from builder
 COPY --from=python-builder /app/.venv /app/.venv
