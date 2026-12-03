@@ -17,7 +17,7 @@ from archivepodcast.instances.path_cache import s3_file_cache
 from archivepodcast.instances.path_helper import get_app_paths
 from archivepodcast.instances.profiler import event_times
 from archivepodcast.utils.logger import get_logger
-from archivepodcast.utils.s3 import s3_delete, s3_put
+from archivepodcast.utils.s3 import s3_delete, s3_get, s3_put
 
 from .webpages import Webpage, Webpages
 
@@ -249,10 +249,14 @@ class WebpageRenderer:
         about_page_md_expected_path: AsyncPath = AsyncPath(app_paths.instance_path / about_page_md_filename)
         about_page_filename = "about.html"
 
+        about_md = ""
         if await about_page_md_expected_path.exists():  # Check if about.html exists, affects index.html so it's first.
-            async with await about_page_md_expected_path.open(encoding="utf-8") as about_page:
-                self._render_markdown_page(await about_page.read(), about_page_filename)
+            about_md = await about_page_md_expected_path.read_text(encoding="utf-8")
+        elif self._s3:  # No local file, fall back to the bucket, e.g. Lambda where SSM can't fit it in the free tier
+            about_md = (await s3_get(self._app_config.s3.bucket, about_page_md_filename)).decode("utf-8")
 
+        if about_md:
+            self._render_markdown_page(about_md, about_page_filename)
             self.about_page_exists = True
             health.update_core_status(about_page_exists=True)
             logger.info("About page exists, rendering and including")
