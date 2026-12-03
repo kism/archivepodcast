@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
     from archivepodcast.archiver.podcast_archiver import PodcastArchiver
+    from tests.fixtures.aws import AWSAioSessionMock
 else:
     MockerFixture = object
 
@@ -44,6 +45,28 @@ async def test_about_page(apa: PodcastArchiver, caplog: pytest.LogCaptureFixture
         await apa.renderer._load_about_page()
 
     assert "About page exists" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_about_page_s3(apa_aws: PodcastArchiver, mock_get_session: AWSAioSessionMock) -> None:
+    """About page is loaded from the bucket when there's no local about.md."""
+    assert not apa_aws.renderer.about_page_exists
+
+    async with mock_get_session.create_client("s3") as s3_client:
+        await s3_client.put_object(Bucket=apa_aws._app_config.s3.bucket, Key="about.md", Body=b"# From S3")
+
+    await apa_aws.renderer._load_about_page()
+
+    assert apa_aws.renderer.about_page_exists
+    assert "From S3" in str(apa_aws.renderer.webpages.get_webpage("about.html").content)
+
+
+@pytest.mark.asyncio
+async def test_about_page_s3_missing(apa_aws: PodcastArchiver) -> None:
+    """No local about.md and nothing in the bucket means no about page."""
+    await apa_aws.renderer._load_about_page()
+
+    assert not apa_aws.renderer.about_page_exists
 
 
 @pytest.mark.asyncio
