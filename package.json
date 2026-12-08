@@ -1,6 +1,6 @@
 {
   "type": "module",
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.26.0",
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
     "@cspell/dict-en-au": "^1.1.31",
