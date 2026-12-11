@@ -3,7 +3,7 @@
 
 [project]
 name = "archivepodcast"
-version = "1.6.2"
+version = "1.6.3"
 description = "FastAPI webapp that will archive a podcast from a RSS feed. It will download the episodes and re-host them."
 authors = [{ name = "Kieran Gee", email = "kieran.lost.the.game@gmail.com" }]
 readme = "README.md"
@@ -97,9 +97,9 @@ ignore = [
     "single-line-implicit-string-concatenation", # conflict in the formatter
     "missing-trailing-comma",                    # conflict in the formatter
     "multiple-with-statements",                  # Honestly easier to read with thing and thing as with: with:
-    "docstring-missing-returns",                 # Unrequired docstrings fine
-    "docstring-missing-yields",                  # Unrequired docstrings fine
-    "docstring-missing-exception",               # Unrequired docstrings fine
+    "missing-docstring-returns-section",                 # Unrequired docstrings fine
+    "missing-docstring-yields-section",                  # Unrequired docstrings fine
+    "undocumented-raised-exception",               # Unrequired docstrings fine
     "compare-to-empty-string",                   # I like comparing to empty strings
     "suspicious-xml-etree-import",               # stdlib etree import, feeds are trusted-ish and defusedxml is dead
     "suspicious-xml-element-tree-usage",         # stdlib etree parsing, same reasoning
@@ -111,10 +111,10 @@ ignore = [
 ]
 "src/archivepodcast/lambda_handler.py" = [
     "any-type",                     # AWS Lambda handler signatures
-    "unused-function-argument",     # AWS Lambda handler signatures
+    "unused-function-parameter",     # AWS Lambda handler signatures
     "undocumented-public-function", # AWS Lambda handler signatures
     "hardcoded-temp-file",          # AWS Lambda needs /tmp usage
-    "error-instead-of-exception",   # Logging in lambda a bit different
+    "logging-error-instead-of-exception",   # Logging in lambda a bit different
 ]
 "tests/**/*.py" = [
     # Modules
@@ -128,15 +128,15 @@ ignore = [
     "private-member-access",                  # Accessing private members is needed for testing.
     "pytest-missing-fixture-name-underscore", # monkeypatch doesn't return.
     "hardcoded-password-string",              # Hardcoded fake passwords are fine in tests.
-    "too-many-arguments",                     # Tests can have as many arguments as they want.
-    "blind-except",                           # Tests can use BaseException.
+    "too-many-parameters",                     # Tests can have as many arguments as they want.
+    "catch-exception-or-base-exception",                           # Tests can use BaseException.
     "magic-value-comparison",                 # Tests can have magic number comparisons.
     "import-private-name",                    # Importing private fine in tests
     "unused-async",                           # Unused async fine in tests
-    "too-many-positional-arguments",          # Many positional arguments fine in tests
-    "docstring-missing-yields",               # Unrequired docstrings fine
-    "docstring-missing-returns",              # Unrequired docstrings fine
-    "no-self-use",                            # Fakes/mocks must match instance method signatures
+    "too-many-positional-parameters",          # Many positional arguments fine in tests
+    "missing-docstring-yields-section",               # Unrequired docstrings fine
+    "missing-docstring-returns-section",              # Unrequired docstrings fine
+    "unused-self",                            # Fakes/mocks must match instance method signatures
     "non-empty-init-module",                  # Shared test exception lives in __init__
 ]
 "tests/fixtures/*.py" = [
@@ -144,7 +144,7 @@ ignore = [
 
 ]
 "tests/fixtures/aws.py" = [
-    "invalid-argument-name", # AWS Just breaks the rules here
+    "non-lowercase-parameter-name", # AWS Just breaks the rules here
 ]
 "docs/*.py" = [
     # Modules
@@ -152,7 +152,7 @@ ignore = [
     "D",
     "A",
 
-    "hardcoded-password-func-arg", # Fake secrets
+    "hardcoded-password-argument", # Fake secrets
 ]
 
 [tool.ruff.lint.flake8-pytest-style]
