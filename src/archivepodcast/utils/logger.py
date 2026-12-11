@@ -41,7 +41,7 @@ class LoggingConf(BaseModel):
         return self
 
     @field_validator("path", mode="before")
-    def set_path(cls, value: str | None) -> Path | None:  # ruff: ignore[invalid-first-argument-name-for-method] # ???
+    def set_path(cls, value: str | None) -> Path | None:  # ruff: ignore[instance-method-receiver-not-named-self] # ???
         """Set the path to a slugified version."""
         if value is None:
             return None

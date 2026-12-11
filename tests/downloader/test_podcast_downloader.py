@@ -285,6 +285,33 @@ async def test_download_and_parse_rss_invalid_xml(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("has_channel", [True, False])
+async def test_download_and_parse_rss_channel_not_first(
+    apd: PodcastsDownloader, monkeypatch: pytest.MonkeyPatch, *, has_channel: bool
+) -> None:
+    """Feeds with a leading element (Patreon's <html:script>) must still be rewritten, never passed through raw."""
+    secret = "https://example.com/rss?auth=SECRET"
+    channel = f'<channel><link>{secret}</link><atom:link href="{secret}" rel="self"/></channel>' if has_channel else ""
+    feed = (
+        '<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:html="http://www.w3.org/1999/xhtml">'
+        f'<html:script src="/x.js"/>{channel}</rss>'
+    ).encode()
+
+    async def mock_fetch_podcast_rss(*args: Any, **kwargs: Any) -> tuple[bytes, HTTPStatus]:
+        return feed, HTTPStatus.OK
+
+    monkeypatch.setattr("archivepodcast.downloader.PodcastsDownloader._fetch_podcast_rss", mock_fetch_podcast_rss)
+
+    tree = await apd._download_and_parse_rss()
+
+    if has_channel:
+        assert tree is not None
+        assert b"SECRET" not in ET.tostring(tree.getroot())
+    else:
+        assert tree is None
+
+
+@pytest.mark.asyncio
 async def test_fetch_podcast_rss_client_error(apd: PodcastsDownloader) -> None:
     """Test that an aiohttp client error during fetch returns None, None."""
 

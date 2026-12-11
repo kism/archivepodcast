@@ -66,7 +66,7 @@ class PodcastHealth(BaseModel):
                     parsed_pubdate = parsed_pubdate.replace(tzinfo=dt.UTC)
                 self.latest_episode.pubdate = int(parsed_pubdate.timestamp())
             except ValueError:
-                logger.error("Unable to parse pubDate: %s", pod_pubdate)  # ruff: ignore[error-instead-of-exception] # No need for a traceback
+                logger.error("Unable to parse pubDate: %s", pod_pubdate)  # ruff: ignore[logging-error-instead-of-exception] # No need for a traceback
 
 
 class WebpageHealth(BaseModel):

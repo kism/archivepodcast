@@ -16,7 +16,7 @@ from archivepodcast.utils.time import warn_if_too_long
 
 from .asset_downloader import AssetDownloader
 from .constants import AUDIO_FORMATS, DOWNLOAD_RETRY_COUNT, IMAGE_FORMATS
-from .helpers import delay_download, get_file_date_string, tree_no_episodes
+from .helpers import delay_download, find_source_leaks, get_file_date_string, tree_no_episodes
 
 logger = get_logger(__name__)
 
@@ -118,7 +118,7 @@ class PodcastsDownloader(AssetDownloader):
         try:
             podcast_rss = ET.fromstring(content)
         except ET.ParseError:
-            logger.error(  # ruff: ignore[error-instead-of-exception]
+            logger.error(  # ruff: ignore[logging-error-instead-of-exception]
                 "[%s] Downloaded podcast rss (length %d) is not valid XML, cannot process podcast feed",
                 self._podcast.name_one_word,
                 len(content),
@@ -128,11 +128,25 @@ class PodcastsDownloader(AssetDownloader):
         logger.debug("[%s] Downloaded rss feed, processing", self._podcast.name_one_word)
         logger.trace(str(podcast_rss))
 
-        xml_first_child = podcast_rss[0]
-        await self._process_podcast_rss(xml_first_child)
-        podcast_rss[0] = xml_first_child
+        # Don't assume <channel> is the first child, Patreon prepends <html:script> for an xslt polyfill.
+        channel = podcast_rss.find("channel")
+        if channel is None:  # Fail closed, never publish a feed that hasn't been rewritten
+            logger.error("[%s] Downloaded podcast rss has no <channel>, not processing", self._podcast.name_one_word)
+            self._feed_download_healthy = False
+            return None
+        await self._process_podcast_rss(channel)
 
-        return ET.ElementTree(podcast_rss)
+        tree: ET.ElementTree[ET.Element] = ET.ElementTree(podcast_rss)
+        if leaks := find_source_leaks(tree, self._podcast.url.encoded_string()):
+            logger.critical(  # Don't log the secrets themselves
+                "[%s] Rewritten rss still contains %d secret(s) from the source url, refusing to publish it",
+                self._podcast.name_one_word,
+                len(leaks),
+            )
+            self._feed_download_healthy = False
+            return None
+
+        return tree
 
     async def _fetch_podcast_rss(self) -> tuple[bytes | None, HTTPStatus | None]:
         """Fetch the podcast RSS feed."""
