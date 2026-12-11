@@ -153,7 +153,7 @@ def send_ap_cached_webpage(webpage_name: str) -> Response:
             logger.warning("Webpage not in cache serving from disk: %s", static_path)
             return FileResponse(static_path)
 
-        logger.error("Requested page: %s not generated", webpage_name)  # ruff: ignore[error-instead-of-exception] # Cache miss, no traceback needed
+        logger.error("Requested page: %s not generated", webpage_name)  # ruff: ignore[logging-error-instead-of-exception] # Cache miss, no traceback needed
         return render_ap_error(
             HTTPStatus.INTERNAL_SERVER_ERROR,
             f"Your requested page: {webpage_name} is not generated, webapp might be still starting up.",

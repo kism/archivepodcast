@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from archivepodcast.constants import XML_ENCODING
 from archivepodcast.downloader import PodcastsDownloader
 from archivepodcast.downloader.constants import USER_AGENT
-from archivepodcast.downloader.helpers import tree_no_episodes
+from archivepodcast.downloader.helpers import find_source_leaks, tree_no_episodes
 from archivepodcast.instances.health import health
 from archivepodcast.instances.path_cache import local_file_cache, s3_file_cache
 from archivepodcast.instances.path_helper import get_app_paths
@@ -45,11 +45,18 @@ def _load_cached_feed(podcast: PodcastConfig, previous_feed: bytes) -> ET.Elemen
         root = ET.fromstring(previous_feed)
         tree: ET.ElementTree[ET.Element] = ET.ElementTree(root)
     except ET.ParseError:
-        logger.error("[%s] Syntax error in rss feed file", podcast.name_one_word)  # ruff: ignore[error-instead-of-exception]
+        logger.error("[%s] Syntax error in rss feed file", podcast.name_one_word)  # ruff: ignore[logging-error-instead-of-exception]
         return None
 
     if tree_no_episodes(tree):
         logger.error("[%s] Local/cached rss feed has no episodes", podcast.name_one_word)
+        return None
+    if leaks := find_source_leaks(tree, podcast.url.encoded_string()):
+        logger.critical(  # Don't log the secrets themselves
+            "[%s] Cached rss contains %d secret(s) from the source url, refusing to serve it",
+            podcast.name_one_word,
+            len(leaks),
+        )
         return None
     logger.debug("[%s] Loaded rss from file", podcast.name_one_word)
 
@@ -308,6 +315,8 @@ class PodcastArchiver:
             health.update_podcast_episode_info(podcast.name_one_word, tree)
         else:
             logger.error("Unable to host podcast: %s, something is wrong", podcast.name_one_word)
+            # The cached feed was also rejected (invalid, empty or leaking), stop serving it from memory
+            self.podcast_rss.pop(podcast.name_one_word, None)
             health.update_podcast_status(podcast.name_one_word, rss_available=False)
 
     # region RSS Feed Handling

@@ -6,9 +6,11 @@ import datetime as dt
 import random
 import shutil
 import sys
+import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import parse_qsl, urlsplit
 
 import ffmpeg
 
@@ -18,8 +20,6 @@ from archivepodcast.utils.logger import get_logger
 from .constants import FFMPEG_INFO
 
 if TYPE_CHECKING:
-    import xml.etree.ElementTree as ET
-
     from anyio import Path as AsyncPath
 
 logger = get_logger(__name__)
@@ -35,6 +35,31 @@ def tree_no_episodes(tree: ET.ElementTree[ET.Element] | None) -> bool:
     if tree is None:
         return True
     return len(tree.findall(".//item")) == 0
+
+
+_MIN_QUERY_SECRET_LEN = 8  # skip ids/flags like show=123
+_MIN_PATH_TOKEN_LEN = 16
+
+
+def _source_url_secrets(url: str) -> set[str]:
+    """Parts of a source feed url that act as credentials: query values, password, token-like path segments."""
+    parts = urlsplit(url)
+    secrets = {value for _, value in parse_qsl(parts.query) if len(value) >= _MIN_QUERY_SECRET_LEN}
+    # ponytail: token heuristic (>=16 chars, letters and digits), slugs like my-podcast-feed don't count
+    secrets |= {
+        seg
+        for seg in parts.path.split("/")
+        if len(seg) >= _MIN_PATH_TOKEN_LEN and any(c.isdigit() for c in seg) and any(c.isalpha() for c in seg)
+    }
+    if parts.password:
+        secrets.add(parts.password)
+    return secrets
+
+
+def find_source_leaks(tree: ET.ElementTree[ET.Element], source_url: str) -> set[str]:
+    """Return any secrets from the source feed url that still appear anywhere in the feed."""
+    xml = ET.tostring(tree.getroot(), encoding="unicode")
+    return {secret for secret in _source_url_secrets(source_url) if secret in xml}
 
 
 def get_file_date_string(channel: ET.Element) -> str:
