@@ -11,7 +11,7 @@ import magic
 import pytest
 from anyio import Path as AsyncPath
 
-from archivepodcast.downloader.downloader import PodcastsDownloader
+from archivepodcast.downloader.downloader import ATOM, PODCAST, PodcastsDownloader, podcast_guid
 from archivepodcast.downloader.helpers import _ffmpeg_convert_check, check_ffmpeg
 from archivepodcast.utils.logger import TRACE_LEVEL_NUM
 from tests.constants import TEST_WAV_FILE
@@ -364,3 +364,38 @@ def test_handle_itunes_owner_tag_defaults(apd: PodcastsDownloader) -> None:
 def test_filename_cleanup(apd: PodcastsDownloader, file_name: str, expected_slug: str) -> None:
     """Test filename cleanup."""
     assert apd._cleanup_file_name(file_name) == expected_slug
+
+
+def test_podcast_guid_spec_example() -> None:
+    """PSP-1's own example value."""
+    assert podcast_guid("https://podnews.net/rss/") == "9b024349-ccf0-5f69-a609-6b82873eab3c"
+
+
+def test_apply_psp1(apd: PodcastsDownloader, caplog: pytest.LogCaptureFixture) -> None:
+    """Archive gets its own guid, is locked, has a self link, and missing required tags are warned about."""
+    channel = ET.fromstring(
+        f'<channel><title>t</title><podcast:guid xmlns:podcast="{PODCAST[1:-1]}">source-guid</podcast:guid></channel>'
+    )
+
+    with caplog.at_level(logging.WARNING, logger="archivepodcast.downloader"):
+        apd._apply_psp1(channel)
+
+    assert [g.text for g in channel.findall(f"{PODCAST}guid")] == [podcast_guid(apd._feed_url())]
+    assert channel.findtext(f"{PODCAST}locked") == "yes"
+    assert [link.get("href") for link in channel.findall(f"{ATOM}link") if link.get("rel") == "self"] == [
+        apd._feed_url()
+    ]
+    for tag in ("description", "link", "language", "itunes:category", "itunes:explicit"):
+        assert f"PSP-1 required <{tag}>" in caplog.text
+    assert "required <title>" not in caplog.text
+
+
+def test_description_kept_when_not_configured(apd: PodcastsDownloader) -> None:
+    """An empty configured description must not blank the source's."""
+    description = ET.Element("description")
+    description.text = "source description"
+    apd._podcast.description = ""
+
+    apd._handle_description_tag(description)
+
+    assert description.text == "source description"

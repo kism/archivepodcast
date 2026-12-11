@@ -3,6 +3,7 @@
 
 import re
 import time
+import uuid
 import xml.etree.ElementTree as ET
 from http import HTTPStatus
 
@@ -19,6 +20,19 @@ from .constants import AUDIO_FORMATS, DOWNLOAD_RETRY_COUNT, IMAGE_FORMATS
 from .helpers import delay_download, find_source_leaks, get_file_date_string, tree_no_episodes
 
 logger = get_logger(__name__)
+
+ATOM = "{http://www.w3.org/2005/Atom}"
+ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
+PODCAST = "{https://podcastindex.org/namespace/1.0}"
+PODCAST_GUID_NAMESPACE = uuid.UUID(
+    "ead4c236-bf58-58c6-a2c6-a6b28d128cb6"
+)  # https://github.com/Podcast-Standards-Project/PSP-1-Podcast-RSS-Specification#podcastguid
+PSP1_MAX_DESCRIPTION_BYTES = 4000
+
+
+def podcast_guid(feed_url: str) -> str:
+    """PSP-1 podcast:guid, UUIDv5 of the feed url without scheme and trailing slashes."""
+    return str(uuid.uuid5(PODCAST_GUID_NAMESPACE, re.sub(r"^[a-zA-Z]+://", "", feed_url).rstrip("/")))
 
 
 # These make the name spaces appear nicer in the generated XML
@@ -135,6 +149,7 @@ class PodcastsDownloader(AssetDownloader):
             self._feed_download_healthy = False
             return None
         await self._process_podcast_rss(channel)
+        self._apply_psp1(channel)
 
         tree: ET.ElementTree[ET.Element] = ET.ElementTree(podcast_rss)
         if leaks := find_source_leaks(tree, self._podcast.url.encoded_string()):
@@ -162,6 +177,32 @@ class PodcastsDownloader(AssetDownloader):
         return None, None
 
     # region RSS Hell
+
+    def _feed_url(self) -> str:
+        return self._app_config.inet_path.encoded_string() + "rss/" + self._podcast.name_one_word
+
+    def _apply_psp1(self, channel: ET.Element) -> None:
+        """Add the PSP-1 tags this archive owns, warn about required ones only the source can provide."""
+        # The archive is its own feed, so it gets its own guid rather than claiming the source's listing
+        for tag, value in ((f"{PODCAST}guid", podcast_guid(self._feed_url())), (f"{PODCAST}locked", "yes")):
+            for old in channel.findall(tag):
+                channel.remove(old)
+            ET.SubElement(channel, tag).text = value
+
+        if not any(link.get("rel") == "self" for link in channel.findall(f"{ATOM}link")):
+            ET.SubElement(
+                channel, f"{ATOM}link", {"href": self._feed_url(), "rel": "self", "type": "application/rss+xml"}
+            )
+
+        for tag in ("title", "description", "link", "language", f"{ITUNES}category", f"{ITUNES}explicit"):
+            if channel.find(tag) is None:
+                logger.warning(
+                    "[%s] Feed is missing PSP-1 required <%s>",
+                    self._podcast.name_one_word,
+                    tag.replace(ITUNES, "itunes:"),
+                )
+        if len((channel.findtext("description") or "").encode()) > PSP1_MAX_DESCRIPTION_BYTES:
+            logger.warning("[%s] Feed <description> exceeds PSP-1 4000 byte limit", self._podcast.name_one_word)
 
     async def _process_podcast_rss(self, xml_first_child: ET.Element) -> None:
         """Process the podcast rss and update it with new values."""
@@ -212,12 +253,13 @@ class PodcastsDownloader(AssetDownloader):
     def _handle_description_tag(self, channel: ET.Element) -> None:
         """Handle the description tag in the podcast rss."""
         logger.trace("[%s] Podcast description: %s", self._podcast.name_one_word, str(channel.text))
-        channel.text = self._podcast.description
+        if self._podcast.description:  # Keep the source's, it's PSP-1 required
+            channel.text = self._podcast.description
 
     def _handle_atom_link_tag(self, channel: ET.Element) -> None:
         """Handle the Atom link tag in the podcast rss."""
         logger.trace("[%s] Atom link: %s", self._podcast.name_one_word, str(channel.attrib["href"]))
-        channel.attrib["href"] = self._app_config.inet_path.encoded_string() + "rss/" + self._podcast.name_one_word
+        channel.attrib["href"] = self._feed_url()
         channel.text = " "
 
     def _handle_itunes_owner_tag(self, channel: ET.Element) -> None:
@@ -242,7 +284,7 @@ class PodcastsDownloader(AssetDownloader):
     def _handle_itunes_new_feed_url_tag(self, channel: ET.Element) -> None:
         """Handle the iTunes new-feed-url tag in the podcast rss."""
         logger.trace("[%s] iTunes new-feed-url: %s", self._podcast.name_one_word, str(channel.text))
-        channel.text = self._app_config.inet_path.encoded_string() + "rss/" + self._podcast.name_one_word
+        channel.text = self._feed_url()
 
     async def _handle_itunes_image_tag(self, channel: ET.Element) -> None:
         """Handle the iTunes image tag in the podcast rss."""
