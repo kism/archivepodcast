@@ -3,3 +3,4 @@ Vitest
 nvmrc
 pnpm
 minimatch
+parsererror
