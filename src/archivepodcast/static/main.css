@@ -363,6 +363,15 @@ footer {
     max-width: calc(100vw - 46px);
     box-sizing: border-box;
   }
+
+  #rss_viewer {
+    width: calc(100vw - 46px);
+    box-sizing: border-box;
+  }
+}
+
+#rss_viewer pre {
+  font-size: 11px;
 }
 
 /* #endregion */

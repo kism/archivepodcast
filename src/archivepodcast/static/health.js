@@ -182,7 +182,10 @@ export function populateRssViewer(names) {
     option.value = value;
     select.appendChild(option);
   }
-  viewerDiv.appendChild(select);
+  const selectWrapper = document.createElement("div");
+  selectWrapper.classList.add("custom-select");
+  selectWrapper.appendChild(select);
+  viewerDiv.appendChild(selectWrapper);
 
   const pre = document.createElement("pre");
   pre.classList.add("health-table");
