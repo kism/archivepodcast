@@ -22,6 +22,6 @@ CONTENT_TYPES = {
     ".flac": "audio/flac",
 }
 
-USER_AGENT = "Podcasts/4025.700.3 CFNetwork/3860.700.2 Darwin/25.6.0"
+USER_AGENT = "Podcasts/4027.210.2 CFNetwork/3896.200.61 Darwin/27.2.0"
 
 DOWNLOAD_RETRY_COUNT = 5
