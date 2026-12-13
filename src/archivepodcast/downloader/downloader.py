@@ -6,6 +6,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 from http import HTTPStatus
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -150,6 +151,7 @@ class PodcastsDownloader(AssetDownloader):
             return None
         await self._process_podcast_rss(channel)
         self._apply_psp1(channel)
+        self._strip_foreign_query_strings(podcast_rss)
 
         tree: ET.ElementTree[ET.Element] = ET.ElementTree(podcast_rss)
         if leaks := find_source_leaks(tree, self._podcast.url.encoded_string()):
@@ -180,6 +182,26 @@ class PodcastsDownloader(AssetDownloader):
 
     def _feed_url(self) -> str:
         return self._app_config.inet_path.encoded_string() + "rss/" + self._podcast.name_one_word
+
+    def _strip_foreign_query_strings(self, root: ET.Element) -> None:
+        """Drop query strings from url attributes that still point off-site, they may be signed or carry tokens.
+
+        Text (guids, links, descriptions) is left alone, ?p=123 guids and utm links are harmless and common.
+        """
+        own_prefix = self._app_config.inet_path.encoded_string()
+        stripped: set[str] = set()
+        for element in root.iter():
+            for attr in ("href", "url", "src"):
+                value = element.get(attr, "")
+                if "?" in value and not value.startswith(own_prefix):
+                    element.set(attr, urlsplit(value)._replace(query="").geturl())
+                    stripped.add(f"<{element.tag}> {attr}")
+        if stripped:
+            logger.warning(
+                "[%s] Stripped query strings from off-site urls, consider handling: %s",
+                self._podcast.name_one_word,
+                ", ".join(sorted(stripped)),
+            )
 
     def _apply_psp1(self, channel: ET.Element) -> None:
         """Add the PSP-1 tags this archive owns, warn about required ones only the source can provide."""

@@ -383,13 +383,15 @@ footer {
   border-collapse: collapse;
 }
 
-.contained-content > table th,
+/* biome-ignore lint/style/noDescendingSpecificity: never matches .health-table cells (those tables aren't direct children), no ordering satisfies both */
 .contained-content > table td {
   padding: 4px 8px;
   border: 1px solid var(--border);
 }
 
 .contained-content > table th {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
   background-color: var(--accent);
 }
 

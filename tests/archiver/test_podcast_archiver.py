@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from pydantic import HttpUrl
 
 from archivepodcast.archiver.podcast_archiver import _load_cached_feed
 from archivepodcast.instances.path_helper import get_app_paths
@@ -302,6 +303,20 @@ async def test_backup_previous_feed_on_episode_drop(apa: PodcastArchiver, caplog
     backup_path = get_app_paths().web_root / "content" / podcast.name_one_word / f"{date}-rss-backup.xml"
     assert "backing up previous feed" in caplog.text
     assert backup_path.read_bytes() == previous_feed
+
+
+@pytest.mark.asyncio
+async def test_backup_previous_feed_leaking_not_backed_up(apa: PodcastArchiver) -> None:
+    """A previous feed containing the source url's secret must never be written to the public content dir."""
+    podcast = apa.podcast_list[0]
+    podcast.url = HttpUrl("https://example.com/rss?auth=FakeToken0123456789")
+    previous_feed = b"<rss><item>FakeToken0123456789</item><item>Two</item></rss>"
+    tree: ET.ElementTree[ET.Element] = ET.ElementTree(ET.fromstring("<rss><item>One</item></rss>"))
+
+    await apa._backup_previous_feed(podcast, tree, previous_feed)
+
+    content_dir = get_app_paths().web_root / "content" / podcast.name_one_word
+    assert not list(content_dir.glob("*-rss-backup.xml"))
 
 
 def test_grab_podcasts_live_episode_drop_backs_up_feed(

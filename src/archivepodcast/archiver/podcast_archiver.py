@@ -254,9 +254,16 @@ class PodcastArchiver:
     ) -> None:
         """Back up the served feed if the freshly downloaded one has fewer episodes."""
         try:
-            previous_count = len(ET.fromstring(previous_feed).findall(".//item"))
+            previous_root = ET.fromstring(previous_feed)
         except ET.ParseError:
             return
+        # Backups land in the public content dir, never back up a feed that leaked the source url
+        if find_source_leaks(ET.ElementTree(previous_root), podcast.url.encoded_string()):
+            logger.critical(
+                "[%s] Previous feed contains secrets from the source url, not backing it up", podcast.name_one_word
+            )
+            return
+        previous_count = len(previous_root.findall(".//item"))
         new_count = len(tree.findall(".//item"))
         if new_count >= previous_count:
             return

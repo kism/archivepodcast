@@ -399,3 +399,23 @@ def test_description_kept_when_not_configured(apd: PodcastsDownloader) -> None:
     apd._handle_description_tag(description)
 
     assert description.text == "source description"
+
+
+def test_strip_foreign_query_strings(apd: PodcastsDownloader, caplog: pytest.LogCaptureFixture) -> None:
+    """Off-site url attributes lose their query string, own urls and text are untouched."""
+    own = apd._content_url("a.mp3?v=1")
+    root = ET.fromstring(
+        f'<rss><channel><image href="https://cdn.example.com/a.jpg?token-hash=abc"/><enclosure url="{own}"/>'
+        "<guid>https://blog.example.com/?p=123</guid></channel></rss>"
+    )
+
+    with caplog.at_level(logging.WARNING, logger="archivepodcast.downloader"):
+        apd._strip_foreign_query_strings(root)
+
+    image, enclosure = root.find(".//image"), root.find(".//enclosure")
+    assert image is not None
+    assert enclosure is not None
+    assert image.get("href") == "https://cdn.example.com/a.jpg"
+    assert enclosure.get("url") == own
+    assert root.findtext(".//guid") == "https://blog.example.com/?p=123"
+    assert "<image> href" in caplog.text
