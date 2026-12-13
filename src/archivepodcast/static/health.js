@@ -19,6 +19,7 @@ export function fetchHealth() {
     .then((data) => {
       console.log("Health data received");
       populateHealth(data);
+      populateRssViewer(Object.keys(data.podcasts ?? {}));
     })
     .catch((error) => console.error("Error fetching health data:", error));
 }
@@ -160,4 +161,81 @@ function generateTable(data) {
     table.appendChild(row);
   }
   return table;
+}
+
+/**
+ * Renders a podcast picker that shows the formatted RSS XML of the selected feed
+ * @param {string[]} names - podcast name_one_word values, same as /rss/<name>
+ */
+export function populateRssViewer(names) {
+  const viewerDiv = document.getElementById("rss_viewer");
+  viewerDiv.innerHTML = "";
+
+  const description = document.createElement("h2");
+  description.textContent = "RSS feed per: /rss/<name>";
+  viewerDiv.appendChild(description);
+
+  const select = document.createElement("select");
+  for (const [label, value] of [["Select a podcast", ""], ...names.map((name) => [name, name])]) {
+    const option = document.createElement("option");
+    option.textContent = label;
+    option.value = value;
+    select.appendChild(option);
+  }
+  const selectWrapper = document.createElement("div");
+  selectWrapper.classList.add("custom-select");
+  selectWrapper.appendChild(select);
+  viewerDiv.appendChild(selectWrapper);
+
+  const pre = document.createElement("pre");
+  pre.classList.add("health-table");
+  pre.style.overflowX = "auto";
+  viewerDiv.appendChild(pre);
+
+  select.addEventListener("change", () => {
+    pre.textContent = "";
+    if (!select.value) return;
+    fetch(`/rss/${encodeURIComponent(select.value)}`)
+      .then((response) => response.text())
+      .then((text) => {
+        pre.textContent = formatXml(text);
+      })
+      .catch((error) => console.error("Error fetching rss:", error));
+  });
+}
+
+const escapeAttr = (value) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+
+/**
+ * Pretty-prints XML with 2-space indents, returns the input unchanged if it doesn't parse
+ * @param {string} xmlText
+ * @returns {string}
+ */
+export function formatXml(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length > 0) return xmlText;
+
+  const serializer = new XMLSerializer();
+  const lines = ['<?xml version="1.0" encoding="UTF-8"?>'];
+  const walk = (node, depth) => {
+    const pad = "  ".repeat(depth);
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      const text = serializer.serializeToString(node).trim();
+      if (text) lines.push(pad + text);
+      return;
+    }
+    const attrs = [...node.attributes].map((a) => ` ${a.name}="${escapeAttr(a.value)}"`).join("");
+    if (node.children.length === 0) {
+      const inner = [...node.childNodes].map((child) => serializer.serializeToString(child)).join("");
+      lines.push(
+        inner ? `${pad}<${node.tagName}${attrs}>${inner}</${node.tagName}>` : `${pad}<${node.tagName}${attrs}/>`,
+      );
+      return;
+    }
+    lines.push(`${pad}<${node.tagName}${attrs}>`);
+    for (const child of node.childNodes) walk(child, depth + 1);
+    lines.push(`${pad}</${node.tagName}>`);
+  };
+  walk(doc.documentElement, 0);
+  return lines.join("\n");
 }

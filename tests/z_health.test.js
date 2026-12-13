@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { populateHealth, populateProfile } from "../src/archivepodcast/static/health";
+import { formatXml, populateHealth, populateProfile, populateRssViewer } from "../src/archivepodcast/static/health";
 
 beforeEach(() => {
-  document.body.innerHTML = '<div id="health" style="display: block;"></div><div id="profile"></div>';
+  document.body.innerHTML =
+    '<div id="health" style="display: block;"></div><div id="profile"></div><div id="rss_viewer"></div>';
   global.fetch = vi.fn();
 });
 
@@ -117,5 +118,37 @@ describe("Health API", () => {
       const dateValue = new Date(field.textContent);
       expect(dateValue.toString()).not.toBe("Invalid Date");
     }
+  });
+});
+
+describe("RSS viewer", () => {
+  test("formatXml indents nested elements and keeps escaped text and attributes", () => {
+    const xml =
+      '<rss version="2.0"><channel><title>Pod</title><item><description>&lt;p&gt;hi&lt;/p&gt;</description>' +
+      '<enclosure url="https://x.test/a.mp3?a=1&amp;b=2"/></item></channel></rss>';
+    expect(formatXml(xml)).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0">',
+        "  <channel>",
+        "    <title>Pod</title>",
+        "    <item>",
+        "      <description>&lt;p&gt;hi&lt;/p&gt;</description>",
+        '      <enclosure url="https://x.test/a.mp3?a=1&amp;b=2"/>',
+        "    </item>",
+        "  </channel>",
+        "</rss>",
+      ].join("\n"),
+    );
+  });
+
+  test("formatXml returns invalid xml unchanged", () => {
+    expect(formatXml("<rss><channel>")).toBe("<rss><channel>");
+  });
+
+  test("populateRssViewer builds a select with one option per podcast", () => {
+    populateRssViewer(["one", "two"]);
+    const options = [...document.querySelectorAll("#rss_viewer select option")].map((o) => o.value);
+    expect(options).toEqual(["", "one", "two"]);
   });
 });
