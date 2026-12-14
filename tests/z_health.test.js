@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { formatXml, populateHealth, populateProfile, populateRssViewer } from "../src/archivepodcast/static/health";
+import {
+  formatXml,
+  highlightXml,
+  populateHealth,
+  populateProfile,
+  populateRssViewer,
+} from "../src/archivepodcast/static/health";
 
 beforeEach(() => {
   document.body.innerHTML =
@@ -144,6 +150,20 @@ describe("RSS viewer", () => {
 
   test("formatXml returns invalid xml unchanged", () => {
     expect(formatXml("<rss><channel>")).toBe("<rss><channel>");
+  });
+
+  test("highlightXml keeps the text intact and classes tags, attributes and values", () => {
+    const xml = '<a href="x>y"><!-- c --><b>&lt;script&gt;</b></a>';
+    const pre = document.createElement("pre");
+    pre.append(highlightXml(xml));
+    expect(pre.textContent).toBe(xml);
+    expect(pre.querySelector("script")).toBeNull();
+    const spans = [...pre.querySelectorAll("span")].map((s) => [s.className, s.textContent]);
+    expect(spans).toContainEqual(["xml-tag", "<a"]);
+    expect(spans).toContainEqual(["xml-attr", "href"]);
+    expect(spans).toContainEqual(["xml-value", '"x>y"']);
+    expect(spans).toContainEqual(["xml-comment", "<!-- c -->"]);
+    expect(spans).toContainEqual(["xml-tag", "</b"]);
   });
 
   test("populateRssViewer builds a select with one option per podcast", () => {
