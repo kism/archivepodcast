@@ -22,6 +22,6 @@ CONTENT_TYPES = {
     ".flac": "audio/flac",
 }
 
-USER_AGENT = "Podcasts/4027.210.2 CFNetwork/3896.200.61 Darwin/27.2.0"
+USER_AGENT = "gPodder/3.11.5 (+http://gpodder.org/) Linux"  # Imitate something simple
 
 DOWNLOAD_RETRY_COUNT = 5
