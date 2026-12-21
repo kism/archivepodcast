@@ -354,6 +354,23 @@ footer {
   width: 1px;
 }
 
+.xml-tag {
+  color: #4ec9b0;
+}
+
+.xml-attr {
+  color: #9cdcfe;
+}
+
+.xml-value {
+  color: #ce9178;
+}
+
+.xml-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* Desktop: grow past .contained-content to fit the stats, capped at the viewport (body margins are 23px each side) */
 @media screen and (width > 430px) {
   #health,

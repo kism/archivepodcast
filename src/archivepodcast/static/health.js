@@ -198,7 +198,7 @@ export function populateRssViewer(names) {
     fetch(`/rss/${encodeURIComponent(select.value)}`)
       .then((response) => response.text())
       .then((text) => {
-        pre.textContent = formatXml(text);
+        pre.replaceChildren(highlightXml(formatXml(text)));
       })
       .catch((error) => console.error("Error fetching rss:", error));
   });
@@ -238,4 +238,51 @@ export function formatXml(xmlText) {
   };
   walk(doc.documentElement, 0);
   return lines.join("\n");
+}
+
+// Comments/CDATA, or a whole tag (quote-aware so ">" inside attribute values doesn't end it)
+const XML_TOKEN = /(<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>)|(<[^>"]*(?:"[^"]*"[^>"]*)*>)/g;
+// Inside a tag: the "<name" / "</name" / "<?name" opener, attribute names, quoted values
+const TAG_PART = /^<[?/]?[\w:.-]+|[\w:.-]+(?==)|"[^"]*"/g;
+
+/**
+ * Syntax-highlights XML text as spans with xml-* classes. Builds nodes with textContent only, never innerHTML,
+ * since feed content is untrusted.
+ * ponytail: regex tokenizer, not a parser; fine for formatXml output, swap for a DOM walk if colours go wrong
+ * @param {string} xmlText
+ * @returns {DocumentFragment}
+ */
+export function highlightXml(xmlText) {
+  const fragment = document.createDocumentFragment();
+  const add = (text, className) => {
+    if (!text) return;
+    if (!className) {
+      fragment.append(text);
+      return;
+    }
+    const span = document.createElement("span");
+    span.className = className;
+    span.textContent = text;
+    fragment.append(span);
+  };
+  const addTag = (tag) => {
+    let last = 0;
+    for (const match of tag.matchAll(TAG_PART)) {
+      add(tag.slice(last, match.index), "xml-tag");
+      const part = match[0];
+      add(part, part[0] === "<" ? "xml-tag" : part[0] === '"' ? "xml-value" : "xml-attr");
+      last = match.index + part.length;
+    }
+    add(tag.slice(last), "xml-tag");
+  };
+
+  let last = 0;
+  for (const match of xmlText.matchAll(XML_TOKEN)) {
+    add(xmlText.slice(last, match.index));
+    if (match[1]) add(match[1], "xml-comment");
+    else addTag(match[2]);
+    last = match.index + match[0].length;
+  }
+  add(xmlText.slice(last));
+  return fragment;
 }

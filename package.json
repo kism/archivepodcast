@@ -2,7 +2,7 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@cspell/dict-en-au": "^1.1.31",
     "@fontsource/fira-code": "^5.3.1",
     "@fontsource/noto-sans-display": "^5.3.1",
