@@ -32,7 +32,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --extra web
 
 # --- Final runtime stage ---
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 
 WORKDIR /app
 

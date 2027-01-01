@@ -1,6 +1,6 @@
 # --- Pytest specific stage ---
 
-FROM ghcr.io/astral-sh/uv:0.13 AS uv-base
+FROM ghcr.io/astral-sh/uv:0.14 AS uv-base
 
 FROM archivepodcast
 
